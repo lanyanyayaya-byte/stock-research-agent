@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>股票短中期投研多智能体系统 · 全链路架构流程图画布</title>
+  <style>
+    :root, [data-theme="dark"] {
+      --bg: #0b0f19;
+      --grid: rgba(148, 163, 184, 0.08);
+      --grid-major: rgba(148, 163, 184, 0.14);
+      --panel: rgba(17, 24, 39, 0.93);
+      --panel-solid: #111827;
+      --card: #161f33;
+      --card-hover: #1e2942;
+      --border: #2b3a59;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --c-collect: #0ea5e9;
+      --c-super: #f59e0b;
+      --c-sub: #10b981;
+      --c-gate: #f97316;
+      --c-debate: #8b5cf6;
+      --c-verdict: #14b8a6;
+      --c-reject: #ef4444;
+      --shadow: 0 10px 30px -8px rgba(0, 0, 0, 0.6);
+    }
+    [data-theme="light"] {
+      --bg: #f8fafc;
+      --grid: rgba(15, 23, 42, 0.06);
+      --grid-major: rgba(15, 23, 42, 0.11);
+      --panel: rgba(255, 255, 255, 0.95);
+      --panel-solid: #ffffff;
+      --card: #ffffff;
+      --card-hover: #f1f5f9;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #0284c7;
+      --c-collect: #0284c7;
+      --c-super: #d97706;
+      --c-sub: #059669;
+      --c-gate: #ea580c;
+      --c-debate: #7c3aed;
+      --c-verdict: #0d9488;
+      --c-reject: #dc2626;
+      --shadow: 0 8px 24px -6px rgba(15, 23, 42, 0.12);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      user-select: none;
+    }
+
+    .toolbar {
+      position: fixed; top: 12px; left: 12px; right: 12px; z-index: 40;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 10px 16px; background: var(--panel); backdrop-filter: blur(12px);
+      border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .badge {
+      padding: 4px 8px; border-radius: 6px;
+      background: linear-gradient(135deg, #0ea5e9, #10b981);
+      color: #fff; font-weight: 700; font-size: 12px;
+    }
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; }
+    .chk-box {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 10px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--card); cursor: pointer;
+    }
+    button.btn {
+      padding: 6px 11px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--card); color: var(--text); font-size: 12px; font-weight: 500; cursor: pointer;
+    }
+    button.btn:hover { background: var(--card-hover); border-color: var(--accent); }
+    button.btn-primary {
+      background: linear-gradient(135deg, #0284c7, #0d9488);
+      border-color: #38bdf8; color: #fff; font-weight: 600;
+    }
+
+    #viewport {
+      position: fixed; inset: 0; overflow: hidden; cursor: grab;
+      background-color: var(--bg);
+      background-image:
+        linear-gradient(to right, var(--grid) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid) 1px, transparent 1px),
+        linear-gradient(to right, var(--grid-major) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid-major) 1px, transparent 1px);
+      background-size: 24px 24px, 24px 24px, 120px 120px, 120px 120px;
+    }
+    #viewport.panning { cursor: grabbing; }
+    #world { position: absolute; top: 0; left: 0; width: 1580px; height: 1420px; transform-origin: 0 0; }
+
+    #edges-svg {
+      position: absolute; top: 0; left: 0; width: 1580px; height: 1420px;
+      overflow: visible; pointer-events: none; z-index: 5;
+    }
+    .edge-path { fill: none; stroke: #64748b; stroke-width: 2.2; }
+    .edge-path.reject { stroke: var(--c-reject); stroke-dasharray: 7 5; stroke-width: 2.4; }
+    .edge-path.debate { stroke: var(--c-debate); stroke-dasharray: 7 5; stroke-width: 2.3; }
+    .edge-path.tool { stroke: var(--c-collect); stroke-dasharray: 4 5; stroke-width: 1.9; }
+    .edge-path.active-edge {
+      stroke: var(--accent) !important; stroke-width: 3.8 !important;
+      stroke-dasharray: 8 4 !important; animation: flow 0.6s linear infinite;
+    }
+    @keyframes flow { to { stroke-dashoffset: -24; } }
+
+    .edge-label-bg { fill: var(--panel-solid); stroke: var(--border); stroke-width: 1; rx: 6; }
+    .edge-label-text {
+      fill: var(--muted); font-size: 11px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      dominant-baseline: central; text-anchor: middle;
+    }
+
+    .pool-box {
+      position: absolute; border-radius: 16px; border: 2px dashed var(--c-sub);
+      background: rgba(16, 185, 129, 0.07); padding: 12px 16px; z-index: 2;
+    }
+    .pool-box.active-node {
+      border-style: solid;
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.3), 0 0 26px rgba(16, 185, 129, 0.35);
+    }
+
+    .node {
+      position: absolute; background: var(--card); border: 1.8px solid var(--border);
+      border-radius: 12px; padding: 10px 13px; box-shadow: var(--shadow);
+      z-index: 10; cursor: pointer; transition: transform 0.12s, border-color 0.2s, box-shadow 0.2s;
+    }
+    .node:hover { border-color: var(--accent); background: var(--card-hover); }
+    .node.selected { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.3), var(--shadow); }
+    .node.active-node {
+      border-color: var(--accent) !important;
+      box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.35), 0 0 26px rgba(56, 189, 248, 0.5) !important;
+      transform: translateY(-2px);
+    }
+    .node-title { font-size: 13px; font-weight: 700; margin-bottom: 3px; }
+    .node-sub { font-size: 11px; color: var(--muted); font-family: ui-monospace, Menlo, monospace; margin-bottom: 6px; }
+    .pills { display: flex; flex-wrap: wrap; gap: 4px; }
+    .pill {
+      font-size: 10px; padding: 2px 6px; border-radius: 5px;
+      background: rgba(56, 189, 248, 0.13); border: 1px solid rgba(56, 189, 248, 0.32);
+      font-family: ui-monospace, Menlo, monospace; font-weight: 600;
+    }
+
+    .s-collect { border-left: 4px solid var(--c-collect); }
+    .s-super { border-left: 4px solid var(--c-super); }
+    .s-sub { border-left: 4px solid var(--c-sub); }
+    .s-gate { border-left: 4px solid var(--c-gate); }
+    .s-debate { border-left: 4px solid var(--c-debate); }
+    .s-verdict { border-left: 4px solid var(--c-verdict); }
+
+    .drawer {
+      position: fixed; top: 74px; right: 12px; bottom: 12px; width: 375px;
+      max-width: calc(100vw - 24px); background: var(--panel); backdrop-filter: blur(14px);
+      border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow);
+      z-index: 35; display: flex; flex-direction: column; overflow: hidden;
+      transition: transform 0.22s, opacity 0.22s;
+    }
+    .drawer.closed { transform: translateX(410px); opacity: 0; pointer-events: none; }
+    .drawer-head { padding: 14px 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: flex-start; }
+    .drawer-body { padding: 14px 16px; overflow-y: auto; user-select: text; font-size: 12.5px; line-height: 1.6; display: flex; flex-direction: column; gap: 12px; }
+    .sec { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; margin-bottom: 4px; }
+    .item { padding: 7px 9px; border-radius: 7px; background: var(--bg); border: 1px solid var(--border); }
+
+    .hud {
+      position: fixed; left: 12px; bottom: 12px; z-index: 30;
+      padding: 8px 14px; background: var(--panel); border: 1px solid var(--border);
+      border-radius: 10px; font-size: 12px; display: flex; align-items: center; gap: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <div class="brand">
+      <span class="badge">股票投研 Agent</span>
+      <div>
+        <div style="font-size:15px; font-weight:700;">短中期（1周 / 1月）股票涨跌研判 · 全链路 LangGraph 架构画布</div>
+        <div style="font-size:12px; color:var(--muted);">集中 ReAct 采数 ➔ 主管动态启用预定义子 Agent（共享 State / 独立上下文）➔ 汇总判断回环 ➔ 多空交互讨论 ➔ 终审裁决</div>
+      </div>
+    </div>
+    <div class="controls">
+      <label class="chk-box">
+        <input type="checkbox" id="chkReanalyze" checked />
+        演示“审核不通过 → 重新分析”回环
+      </label>
+      <button class="btn btn-primary" id="btnPlay">▶ 动态推演全流程</button>
+      <button class="btn" id="btnStep">单步 ⏭</button>
+      <button class="btn" id="btnFit">自适应视图</button>
+      <button class="btn" id="btnReset">重置节点</button>
+      <button class="btn" id="btnTheme">🌓 主题</button>
+    </div>
+  </div>
+
+  <div id="viewport">
+    <div id="world">
+      <div id="subagent_pool" class="pool-box" style="left:175px; top:485px; width:1230px; height:235px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; cursor:pointer;">
+          <div style="font-size:13px; font-weight:700; color:var(--c-sub);">
+            ⚡ STEP 03：提前定义创建的专业子 Agent 池（由主管动态选择启用 · 共享 State · 上下文独立）
+          </div>
+          <div style="font-size:11px; color:var(--muted); font-family:monospace;">app/agent/subagents/ · tools=[]</div>
+        </div>
+        <div style="font-size:11.5px; color:var(--muted);">
+          每个被激活子 Agent 仅接收【主管专属任务 + 核心事实底表 + 分配给它的局部 evidence_ids】，互不可见其他子 Agent 上下文，结果经 Reducer 并行合并回 ResearchState。
+        </div>
+      </div>
+
+      <svg id="edges-svg">
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+            <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#64748b" />
+          </marker>
+          <marker id="arr-rej" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+            <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#ef4444" />
+          </marker>
+          <marker id="arr-deb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+            <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#8b5cf6" />
+          </marker>
+          <marker id="arr-act" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#38bdf8" />
+          </marker>
+        </defs>
+        <g id="edges-group"></g>
+      </svg>
+
+      <div id="nodes-layer"></div>
+    </div>
+  </div>
+
+  <aside id="drawer" class="drawer">
+    <div class="drawer-head">
+      <div>
+        <div id="d-stage" style="font-size:11px; font-weight:700; color:var(--accent);">STAGE</div>
+        <div id="d-title" style="font-size:15px; font-weight:700;">节点说明</div>
+        <div id="d-file" style="font-size:11.5px; color:var(--muted); font-family:monospace;">module.py</div>
+      </div>
+      <button class="btn" id="btnClose" style="padding:3px 8px;">✕</button>
+    </div>
+    <div id="drawer-body" class="drawer-body"></div>
+  </aside>
+
+  <div class="hud">
+    <span id="status-txt" style="font-weight:700; color:var(--accent);">● 就绪（点击任意节点查看后端模块与工程细节）</span>
+    <span>|</span>
+    <span id="zoom-txt" style="font-family:monospace; color:var(--muted);">100%</span>
+  </div>
+
+  <script>
+    const INITIAL_NODES = [
+      {
+        id: "user_req", title: "👤 用户提出需求", subtitle: "目标股票 + 1周(1W) / 1月(1M) 涨跌判断",
+        x: 640, y: 32, w: 300, h: 74, cls: "s-collect", stage: "请求入口",
+        file: "app/api/research.py · POST /api/research/stream",
+        pills: ["SSE 实时流", "trace_id 注入"],
+        detail: "接收自然语言提问与研判周期（1周短线波段 / 1月中期趋势），初始化全局 trace_id 与异步会话。"
+      },
+      {
+        id: "intent_collector", title: "🔍 意图识别 + ReAct 集中搜集数据", subtitle: "intent_collector.py",
+        x: 620, y: 155, w: 340, h: 112, cls: "s-collect", stage: "STEP 01 · 唯一外部取数入口",
+        file: "app/agent/intent_collector.py",
+        pills: ["标的消歧", "ReAct 采数", "冻结快照 E01..E04"],
+        detail: "1. FAST 模型识别股票代码与 1周/1月周期；\n2. 经 tools/executor.py 调用本地确定性金融工具采集数据；\n3. 冻结为不可变只读 EvidenceSnapshot 与 300 字《核心事实底表》，下游严禁再私自抓外部数据。"
+      },
+      {
+        id: "data_engine", title: "🛡️ 统一工具执行件 & 前复权数据引擎", subtitle: "tools/executor.py + app/data/",
+        x: 1055, y: 145, w: 350, h: 130, cls: "s-collect", stage: "确定性金融数据底座",
+        file: "app/tools/executor.py · app/data/*",
+        pills: ["AkShare+BaoStock双源", "强制前复权 qfq", "pandas-ta 算指标"],
+        detail: "• 实时五档盘口 + 前复权 K 线 + 本地算死 MA/MACD/RSI/ATR；\n• 官方 PE-TTM/PB/三大表 + 巨潮官方公告/财联社快讯；\n• 超时退避重试、主备源自动切换、缺失显式标 MISSING（严禁静默幻觉）。"
+      },
+      {
+        id: "supervisor", title: "🧠 主管 Agent（构建上下文 & 动态派单）", subtitle: "supervisor.py + context.py",
+        x: 620, y: 325, w: 340, h: 108, cls: "s-super", stage: "STEP 02 · 动态启用子 Agent",
+        file: "app/agent/supervisor.py · app/agent/context.py",
+        pills: ["按周期动态选人", "切片分配 evidence_ids", "LangGraph Send"],
+        detail: "读取《核心事实底表》与周期需求（或质量门控打回的 review_feedback），从预注册池动态选择本轮需启用的子 Agent 子集，并为每个子 Agent 分配专属问题与局部证据 ID。"
+      },
+      {
+        id: "sub_tech", title: "📈 技术与盘口 Agent", subtitle: "subagents/technical.py",
+        x: 205, y: 575, w: 270, h: 118, cls: "s-sub", stage: "STEP 03 · 预定义子 Agent (1/4)",
+        file: "app/agent/subagents/technical.py",
+        pills: ["局部证据 E01,E02", "独立上下文"],
+        detail: "聚焦前复权均线趋势、MACD/RSI/BOLL、ATR 波动支撑阻力位及五档盘口挂单力量。"
+      },
+      {
+        id: "sub_fund", title: "📊 基本面与估值 Agent", subtitle: "subagents/fundamental.py",
+        x: 505, y: 575, w: 270, h: 118, cls: "s-sub", stage: "STEP 03 · 预定义子 Agent (2/4)",
+        file: "app/agent/subagents/fundamental.py",
+        pills: ["局部证据 E03", "独立上下文"],
+        detail: "聚焦最新季报营收/扣非净利同比增速、ROE、经营现金流及 PE-TTM/PB 安全边际。"
+      },
+      {
+        id: "sub_cat", title: "📰 行业与事件催化 Agent", subtitle: "subagents/catalyst.py",
+        x: 805, y: 575, w: 270, h: 118, cls: "s-sub", stage: "STEP 03 · 预定义子 Agent (3/4)",
+        file: "app/agent/subagents/catalyst.py",
+        pills: ["局部证据 E04", "独立上下文"],
+        detail: "聚焦巨潮官方公告、研报预期差、财联社行业电报及未来 1周/1月 事件时间窗口。"
+      },
+      {
+        id: "sub_sent", title: "💰 资金筹码与情绪 Agent", subtitle: "subagents/sentiment.py",
+        x: 1105, y: 575, w: 270, h: 118, cls: "s-sub", stage: "STEP 03 · 预定义子 Agent (4/4)",
+        file: "app/agent/subagents/sentiment.py",
+        pills: ["局部证据 E01,E04", "独立上下文"],
+        detail: "聚焦主力与超大单净流入、融资融券变动、股东户数筹码集中度及情绪过热/超跌信号。"
+      },
+      {
+        id: "quality_gate", title: "⚖️ 汇总判断（质量与事实门控）", subtitle: "quality_gate.py",
+        x: 620, y: 785, w: 340, h: 110, cls: "s-gate", stage: "STEP 04 · 审核与打回回环",
+        file: "app/agent/quality_gate.py",
+        pills: ["核对事实底表", "校验 [E0x] 引用", "MAX_RETRIES=2"],
+        detail: "核查各子 Agent 报告是否篡改底表价格、是否缺少 [E0x] 证据角标或遗漏关键维度：\n• 不通过：写入 review_feedback 打回主管 Agent 定向重新分析；\n• 通过：锁定《多维初审证据包 verified_dossier》启动多空讨论。"
+      },
+      {
+        id: "bull_agent", title: "🐂 看涨 Agent (多头立论与反驳)", subtitle: "debate.py · bull_agent",
+        x: 370, y: 975, w: 310, h: 112, cls: "s-debate", stage: "STEP 05 · 多空交互讨论",
+        file: "app/agent/debate.py",
+        pills: ["共用 verified_dossier", "双向交互"],
+        detail: "与看跌 Agent 共用审核通过的初始信息包，挖掘 1周/1月 上涨催化并逐轮回应空头质疑，修正极端乐观假设。"
+      },
+      {
+        id: "bear_agent", title: "🐻 看跌 Agent (空头挑刺与风控)", subtitle: "debate.py · bear_agent",
+        x: 900, y: 975, w: 310, h: 112, cls: "s-debate", stage: "STEP 05 · 多空交互讨论",
+        file: "app/agent/debate.py",
+        pills: ["共用 verified_dossier", "多轮交锋"],
+        detail: "读取同一份初始证据包与看涨 Agent 最新论点，针锋相对指出抛压、估值或兑现不确定性风险，满设定轮次后汇总交锋记录。"
+      },
+      {
+        id: "verdict_agent", title: "🏛️ 裁决判断 Agent · 导出最终报告", subtitle: "verdict.py + services/exporter.py",
+        x: 610, y: 1175, w: 360, h: 118, cls: "s-verdict", stage: "STEP 06 · 终审裁决与报告交付",
+        file: "app/agent/verdict.py · app/services/exporter.py",
+        pills: ["1周/1月涨跌评级", "[E0x] 证据溯源", "导出 MD/HTML/JSON"],
+        detail: "综合事实底表、初审报告与多空完整交锋账本，输出结构化涨跌方向评级、置信度、ATR 关键观察区间、逻辑证伪条件，并导出最终报告。"
+      },
+      {
+        id: "infra_box", title: "⚙️ 全局横切底座 (ModelGateway & Tracing)", subtitle: "core/llm_gateway.py + core/tracing.py",
+        x: 1055, y: 325, w: 350, h: 108, cls: "s-verdict", stage: "生产级工程高可用底座",
+        file: "app/core/llm_gateway.py · app/core/tracing.py",
+        pills: ["DeepSeek ➔ Qwen 降级", "熔断器", "Span 瀑布流"],
+        detail: "继承自客服 Agent 工程规范：FAST/PRIMARY 分级路由、异构备模型自动无缝切换与滑动窗口熔断器，全链路 Span 落库并兼容 LangSmith。"
+      }
+    ];
+
+    const EDGES = [
+      { id: "e1", from: "user_req", to: "intent_collector", fp: "bottom", tp: "top", type: "normal", label: "query + horizon(1w/1m)" },
+      { id: "e_tool", from: "intent_collector", to: "data_engine", fp: "right", tp: "left", type: "tool", label: "ReAct 统一工具调用" },
+      { id: "e2", from: "intent_collector", to: "supervisor", fp: "bottom", tp: "top", type: "normal", label: "冻结快照 + 核心事实底表" },
+      { id: "e3_1", from: "supervisor", to: "sub_tech", fp: "bottom", tp: "top", type: "normal", label: "动态分配" },
+      { id: "e3_2", from: "supervisor", to: "sub_fund", fp: "bottom", tp: "top", type: "normal", label: "动态分配" },
+      { id: "e3_3", from: "supervisor", to: "sub_cat", fp: "bottom", tp: "top", type: "normal", label: "动态分配" },
+      { id: "e3_4", from: "supervisor", to: "sub_sent", fp: "bottom", tp: "top", type: "normal", label: "动态分配" },
+      { id: "e4_1", from: "sub_tech", to: "quality_gate", fp: "bottom", tp: "top", type: "normal", label: "" },
+      { id: "e4_2", from: "sub_fund", to: "quality_gate", fp: "bottom", tp: "top", type: "normal", label: "共享 State 汇总" },
+      { id: "e4_3", from: "sub_cat", to: "quality_gate", fp: "bottom", tp: "top", type: "normal", label: "" },
+      { id: "e4_4", from: "sub_sent", to: "quality_gate", fp: "bottom", tp: "top", type: "normal", label: "" },
+      { id: "e_rej", from: "quality_gate", to: "supervisor", fp: "left", tp: "left", type: "reject", leftLoop: 75, label: "不通过 → 重新分析 (打回主管)" },
+      { id: "e5_bull", from: "quality_gate", to: "bull_agent", fp: "bottom", tp: "top", type: "normal", label: "通过 (共用初始信息)" },
+      { id: "e5_bear", from: "quality_gate", to: "bear_agent", fp: "bottom", tp: "top", type: "normal", label: "通过 (共用初始信息)" },
+      { id: "e_b2b", from: "bull_agent", to: "bear_agent", fp: "right-top", tp: "left-top", type: "debate", curve: -32, label: "多头立论 / 回应" },
+      { id: "e_r2b", from: "bear_agent", to: "bull_agent", fp: "left-bottom", tp: "right-bottom", type: "debate", curve: 32, label: "空头反驳 / 交互" },
+      { id: "e6_1", from: "bull_agent", to: "verdict_agent", fp: "bottom", tp: "top", type: "normal", label: "足够轮次汇总" },
+      { id: "e6_2", from: "bear_agent", to: "verdict_agent", fp: "bottom", tp: "top", type: "normal", label: "足够轮次汇总" }
+    ];
+
+    let nodes = JSON.parse(JSON.stringify(INITIAL_NODES));
+    let selectedId = "supervisor";
+    let activeEdgeIds = new Set();
+    let view = { x: 0, y: 0, scale: 0.76 };
+
+    const viewport = document.getElementById("viewport");
+    const world = document.getElementById("world");
+    const nodesLayer = document.getElementById("nodes-layer");
+    const edgesGroup = document.getElementById("edges-group");
+
+    function applyTransform() {
+      world.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.scale})`;
+      document.getElementById("zoom-txt").textContent = `${Math.round(view.scale * 100)}%`;
+    }
+
+    function renderNodes() {
+      nodesLayer.innerHTML = "";
+      nodes.forEach(n => {
+        const el = document.createElement("div");
+        el.id = `node-${n.id}`;
+        el.className = `node ${n.cls} ${selectedId === n.id ? "selected" : ""}`;
+        el.style.left = `${n.x}px`; el.style.top = `${n.y}px`;
+        el.style.width = `${n.w}px`; el.style.height = `${n.h}px`;
+        el.innerHTML = `
+          <div class="node-title">${n.title}</div>
+          <div class="node-sub">${n.subtitle}</div>
+          <div class="pills">${(n.pills || []).map(p => `<span class="pill">${p}</span>`).join("")}</div>
+        `;
+        let sx = 0, sy = 0, ox = 0, oy = 0, moved = false;
+        el.addEventListener("pointerdown", e => {
+          e.stopPropagation(); el.setPointerCapture(e.pointerId);
+          sx = e.clientX; sy = e.clientY; ox = n.x; oy = n.y; moved = false;
+          const mv = ev => {
+            const dx = (ev.clientX - sx) / view.scale, dy = (ev.clientY - sy) / view.scale;
+            if (Math.abs(dx) > 3 || Math.abs(dy) > 3) moved = true;
+            n.x = Math.round(ox + dx); n.y = Math.round(oy + dy);
+            el.style.left = `${n.x}px`; el.style.top = `${n.y}px`;
+            renderEdges();
+          };
+          const up = ev => {
+            el.releasePointerCapture(ev.pointerId);
+            el.removeEventListener("pointermove", mv); el.removeEventListener("pointerup", up);
+            if (!moved) selectNode(n.id);
+          };
+          el.addEventListener("pointermove", mv); el.addEventListener("pointerup", up);
+        });
+        nodesLayer.appendChild(el);
+      });
+    }
+
+    function portPos(b, p) {
+      const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+      if (p === "top") return { x: cx, y: b.y };
+      if (p === "bottom") return { x: cx, y: b.y + b.h };
+      if (p === "left") return { x: b.x, y: cy };
+      if (p === "right") return { x: b.x + b.w, y: cy };
+      if (p === "left-top") return { x: b.x, y: b.y + b.h * 0.34 };
+      if (p === "left-bottom") return { x: b.x, y: b.y + b.h * 0.68 };
+      if (p === "right-top") return { x: b.x + b.w, y: b.y + b.h * 0.34 };
+      if (p === "right-bottom") return { x: b.x + b.w, y: b.y + b.h * 0.68 };
+      return { x: cx, y: cy };
+    }
+
+    function renderEdges() {
+      edgesGroup.innerHTML = "";
+      EDGES.forEach(e => {
+        const b1 = nodes.find(n => n.id === e.from), b2 = nodes.find(n => n.id === e.to);
+        if (!b1 || !b2) return;
+        const p1 = portPos(b1, e.fp), p2 = portPos(b2, e.tp);
+        let d = "", lx = (p1.x + p2.x) / 2, ly = (p1.y + p2.y) / 2;
+
+        if (e.leftLoop) {
+          const lxOuter = e.leftLoop;
+          d = `M ${p1.x} ${p1.y} C ${lxOuter} ${p1.y}, ${lxOuter} ${p2.y}, ${p2.x} ${p2.y}`;
+          lx = lxOuter + 42; ly = (p1.y + p2.y) / 2;
+        } else if (e.curve) {
+          const mx = (p1.x + p2.x) / 2, cy = (p1.y + p2.y) / 2 + e.curve;
+          d = `M ${p1.x} ${p1.y} Q ${mx} ${cy}, ${p2.x} ${p2.y}`;
+          lx = mx; ly = cy * 0.5 + ((p1.y + p2.y) / 2) * 0.5;
+        } else if (e.fp === "right" && e.tp === "left") {
+          const dx = Math.abs(p2.x - p1.x) * 0.45;
+          d = `M ${p1.x} ${p1.y} C ${p1.x + dx} ${p1.y}, ${p2.x - dx} ${p2.y}, ${p2.x} ${p2.y}`;
+        } else {
+          const dy = Math.max(30, Math.abs(p2.y - p1.y) * 0.48);
+          d = `M ${p1.x} ${p1.y} C ${p1.x} ${p1.y + dy}, ${p2.x} ${p2.y - dy}, ${p2.x} ${p2.y}`;
+        }
+
+        const isAct = activeEdgeIds.has(e.id);
+        let mk = "url(#arr)";
+        if (isAct) mk = "url(#arr-act)";
+        else if (e.type === "reject") mk = "url(#arr-rej)";
+        else if (e.type === "debate") mk = "url(#arr-deb)";
+
+        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        path.setAttribute("d", d);
+        path.setAttribute("class", `edge-path ${e.type} ${isAct ? "active-edge" : ""}`);
+        path.setAttribute("marker-end", mk);
+        edgesGroup.appendChild(path);
+
+        if (e.label) {
+          const w = e.label.length * 8.2 + 16;
+          const r = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+          r.setAttribute("x", lx - w / 2); r.setAttribute("y", ly - 10);
+          r.setAttribute("width", w); r.setAttribute("height", 20);
+          r.setAttribute("class", "edge-label-bg");
+          edgesGroup.appendChild(r);
+
+          const t = document.createElementNS("http://www.w3.org/2000/svg", "text");
+          t.setAttribute("x", lx); t.setAttribute("y", ly);
+          t.setAttribute("class", "edge-label-text");
+          t.textContent = e.label;
+          edgesGroup.appendChild(t);
+        }
+      });
+    }
+
+    function selectNode(id) {
+      selectedId = id;
+      document.querySelectorAll(".node").forEach(el => el.classList.toggle("selected", el.id === `node-${id}`));
+      const n = nodes.find(x => x.id === id);
+      if (!n) return;
+      document.getElementById("drawer").classList.remove("closed");
+      document.getElementById("d-stage").textContent = n.stage;
+      document.getElementById("d-title").textContent = n.title;
+      document.getElementById("d-file").textContent = n.file;
+      document.getElementById("drawer-body").innerHTML = `
+        <div>
+          <div class="sec">核心职责与工程设计</div>
+          <div class="item">${n.detail.replace(/\n/g, "<br/>")}</div>
+        </div>
+        <div>
+          <div class="sec">关键特性标签</div>
+          <div class="pills">${(n.pills || []).map(p => `<span class="pill">${p}</span>`).join("")}</div>
+        </div>
+      `;
+    }
+
+    document.getElementById("btnClose").onclick = () => document.getElementById("drawer").classList.add("closed");
+
+    // Pan & Zoom
+    let pan = false, px = 0, py = 0, vx = 0, vy = 0;
+    viewport.addEventListener("pointerdown", e => {
+      if (e.target.closest(".node")) return;
+      pan = true; viewport.classList.add("panning");
+      px = e.clientX; py = e.clientY; vx = view.x; vy = view.y;
+    });
+    window.addEventListener("pointermove", e => {
+      if (!pan) return;
+      view.x = vx + (e.clientX - px); view.y = vy + (e.clientY - py);
+      applyTransform();
+    });
+    window.addEventListener("pointerup", () => { pan = false; viewport.classList.remove("panning"); });
+    viewport.addEventListener("wheel", e => {
+      e.preventDefault();
+      const f = e.deltaY < 0 ? 1.09 : 0.91;
+      const ns = Math.min(2.0, Math.max(0.3, view.scale * f));
+      const r = viewport.getBoundingClientRect();
+      const mx = e.clientX - r.left, my = e.clientY - r.top;
+      view.x = mx - (mx - view.x) * (ns / view.scale);
+      view.y = my - (my - view.y) * (ns / view.scale);
+      view.scale = ns; applyTransform();
+    }, { passive: false });
+
+    function fitView() {
+      const open = !document.getElementById("drawer").classList.contains("closed");
+      const aw = window.innerWidth - (open && window.innerWidth > 900 ? 395 : 24);
+      const ah = window.innerHeight - 125;
+      view.scale = Math.max(0.34, Math.min(aw / 1520, ah / 1360, 1.0));
+      view.x = Math.max(12, (aw - 1580 * view.scale) / 2);
+      view.y = 74;
+      applyTransform();
+    }
+
+    // Flow Simulation
+    let steps = [], idx = -1, timer = null;
+    function buildSeq() {
+      const withRej = document.getElementById("chkReanalyze").checked;
+      const s = [
+        { nodes: ["user_req"], edges: [], msg: "用户提出股票 1周/1月 涨跌研判需求" },
+        { nodes: ["intent_collector", "data_engine"], edges: ["e1", "e_tool"], msg: "STEP 01: 意图识别 + ReAct 经统一执行件搜集前复权 K 线、财报与公告，冻结只读快照" },
+        { nodes: ["supervisor"], edges: ["e2"], msg: "STEP 02: 构建上下文喂给主管 Agent，动态启用 3 个专业子 Agent（短线1周示例）" },
+        { nodes: ["sub_tech", "sub_cat", "sub_sent"], edges: ["e3_1", "e3_3", "e3_4"], msg: "STEP 03: 被选中的预定义子 Agent 并行分析（共享 State，局部上下文相互独立）" },
+        { nodes: ["quality_gate"], edges: ["e4_1", "e4_3", "e4_4"], msg: "STEP 04: 汇总判断核对《核心事实底表》与 [E0x] 证据关联" }
+      ];
+      if (withRej) {
+        s.push({ nodes: ["supervisor"], edges: ["e_rej"], msg: "⚠️ 审核不通过：发现缺失估值安全边际 → 打回主管 Agent 定向补派【基本面与估值 Agent】" });
+        s.push({ nodes: ["sub_fund"], edges: ["e3_2"], msg: "STEP 03 (补析): 基本面与估值 Agent 在独立上下文中完成补充核验" });
+        s.push({ nodes: ["quality_gate"], edges: ["e4_2"], msg: "STEP 04 (复审): 全部维度与事实底表一致，审核通过！锁定 verified_dossier" });
+      }
+      s.push(
+        { nodes: ["bull_agent"], edges: ["e5_bull"], msg: "STEP 05 [第1轮]: 看涨 Agent 基于共享初始证据包立论" },
+        { nodes: ["bear_agent"], edges: ["e5_bear", "e_b2b"], msg: "STEP 05 [第1轮]: 看跌 Agent 针对多头立论挑刺反驳" },
+        { nodes: ["bull_agent"], edges: ["e_r2b"], msg: "STEP 05 [第2轮]: 看涨 Agent 回应风险质疑并修正目标假设" },
+        { nodes: ["bear_agent"], edges: ["e_b2b"], msg: "STEP 05 [第2轮]: 看跌 Agent 完成最终风险界定，满轮次汇总交锋记录" },
+        { nodes: ["verdict_agent"], edges: ["e6_1", "e6_2"], msg: "✅ STEP 06: 裁决判断 Agent 输出 1周/1月 终审报告并导出 Markdown / HTML / JSON" }
+      );
+      return s;
+    }
+
+    function showStep(st) {
+      document.querySelectorAll(".node, .pool-box").forEach(el => el.classList.remove("active-node"));
+      st.nodes.forEach(id => {
+        const el = document.getElementById(`node-${id}`);
+        if (el) el.classList.add("active-node");
+        if (id.startsWith("sub_")) document.getElementById("subagent_pool").classList.add("active-node");
+      });
+      activeEdgeIds = new Set(st.edges);
+      renderEdges();
+      document.getElementById("status-txt").textContent = `▶ ${st.msg}`;
+      if (st.nodes.length === 1) selectNode(st.nodes[0]);
+    }
+
+    document.getElementById("btnPlay").onclick = () => {
+      if (timer) { clearInterval(timer); timer = null; document.getElementById("btnPlay").textContent = "▶ 动态推演全流程"; return; }
+      steps = buildSeq(); idx = 0; showStep(steps[0]);
+      document.getElementById("btnPlay").textContent = "⏸ 暂停";
+      timer = setInterval(() => {
+        idx++;
+        if (idx >= steps.length) { clearInterval(timer); timer = null; document.getElementById("btnPlay").textContent = "▶ 动态推演全流程"; return; }
+        showStep(steps[idx]);
+      }, 1500);
+    };
+    document.getElementById("btnStep").onclick = () => {
+      if (timer) { clearInterval(timer); timer = null; document.getElementById("btnPlay").textContent = "▶ 动态推演全流程"; }
+      if (!steps.length || idx >= steps.length - 1) { steps = buildSeq(); idx = 0; } else idx++;
+      showStep(steps[idx]);
+    };
+    document.getElementById("btnFit").onclick = fitView;
+    document.getElementById("btnReset").onclick = () => { nodes = JSON.parse(JSON.stringify(INITIAL_NODES)); renderNodes(); renderEdges(); fitView(); };
+    document.getElementById("btnTheme").onclick = () => {
+      const h = document.documentElement;
+      h.setAttribute("data-theme", h.getAttribute("data-theme") === "dark" ? "light" : "dark");
+    };
+
+    renderNodes(); renderEdges(); selectNode("supervisor");
+    window.addEventListener("resize", fitView);
+    setTimeout(fitView, 30);
+  </script>
+</body>
+</html>
