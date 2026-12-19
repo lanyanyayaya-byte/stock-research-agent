@@ -1,11 +1,70 @@
-"""
-全局共享状态定义 ResearchState（占位文件）
-负责：定义 LangGraph 状态图全局黑板字段及并发归约器（Reducer）：
-1. 用户原始需求、解析后的标准股票代码（symbol）、研判周期（horizon: '1w' | '1m'）与任务偏好；
-2. 不可变只读数据快照（evidence_snapshot: 含 E01..En 证据字典）与 300 字《核心事实底表（fact_sheet）》；
-3. 主管 Agent 动态生成的任务分配表（assignments: 被激活的子 Agent ID、专属子问题与分配的 evidence_ids）；
-4. 子 Agent 并行写回的分析报告字典（analyst_reports: 采用 operator.or_ / 自定义合并 Reducer 避免并发覆盖）；
-5. 汇总判断（质量门控）状态（quality_passed、review_feedback 驳回修正意见、reanalysis_count 重分析计数）；
-6. 多空辩论共享初审包（verified_dossier）与交互辩论记录（debate_state: round_count、bull_history、bear_history、transcript）；
-7. 最终裁决判断结构化报告（final_verdict）与全局追踪标识（trace_id）。
-"""
+from __future__ import annotations
+
+from typing import Annotated, Any, TypedDict
+
+
+def merge_dict_reducer(left: dict[str, Any] | None, right: dict[str, Any] | None) -> dict[str, Any]:
+    """LangGraph parallel fan-in reducer: safely merges isolated Sub-Agent outputs into shared ResearchState."""
+    merged = dict(left or {})
+    if right:
+        merged.update(right)
+    return merged
+
+
+def append_list_reducer(left: list[dict[str, Any]] | None, right: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
+    base = list(left or [])
+    if right:
+        base.extend(right)
+    return base
+
+
+class SubAgentWorkerInput(TypedDict):
+    """Isolated payload dispatched via LangGraph Send('subagent_worker', payload)."""
+
+    session_id: str
+    horizon: str
+    attempt_round: int
+    agent_id: str
+    task_instruction: str
+    assigned_evidence_ids: list[str]
+    evidence_snapshot: dict[str, Any]
+
+
+class ResearchState(TypedDict, total=False):
+    # Input & Session metadata
+    session_id: str
+    trace_id: str
+    user_query: str
+    horizon: str  # "1w" | "1m"
+    analysis_focus: str  # "comprehensive" | "technical" | "fundamental"
+    debate_rounds: int
+
+    # STEP 01: Intent & Centralized ReAct Data Snapshot
+    symbol: str
+    stock_name: str
+    market_label: str
+    core_question: str
+    evidence_snapshot: dict[str, Any]  # serialized EvidenceSnapshot
+
+    # STEP 02 & 03: Supervisor dynamic assignments & shared-state parallel outputs
+    supervisor_rationale: str
+    active_assignments: list[dict[str, Any]]
+    analyst_reports: Annotated[dict[str, dict[str, Any]], merge_dict_reducer]
+    subagent_run_logs: Annotated[list[dict[str, Any]], append_list_reducer]
+
+    # STEP 04: Aggregation & Quality Gate Loop
+    reanalysis_count: int
+    quality_passed: bool
+    review_feedback: str
+    retry_agent_ids: list[str]
+    quality_review_logs: list[dict[str, Any]]
+    verified_dossier: str
+
+    # STEP 05: Bull <==> Bear Interactive Debate
+    current_debate_round: int
+    bull_history: list[dict[str, Any]]
+    bear_history: list[dict[str, Any]]
+    debate_transcript: list[dict[str, Any]]
+
+    # STEP 06: Final Adjudication Verdict
+    final_verdict: dict[str, Any]

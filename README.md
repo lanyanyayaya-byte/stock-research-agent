@@ -58,16 +58,31 @@
 ```text
 股票agent/
 ├── README.md                        # 项目总览与工程规范主文档（本文档）
+├── start.sh                         # 前后端一键本地启动脚本 (Backend :8000 + Frontend :5173)
 ├── docker-compose.yml               # 生产/联调环境 PostgreSQL 容器编排模板
 ├── .gitignore
 │
-├── docs/                            # 架构设计与后端模块规范说明文档
+├── docs/                            # 架构设计与前后端模块规范说明文档
 │   ├── architecture.md              # 全链路 LangGraph 编排架构、数据防幻觉、模型降级与流转详解
 │   ├── backend-modules.md           # 后端各模块文件职责、数据库表规划、API 接口与离线评测规范
+│   ├── frontend-design.md           # 极简三栏前端投研工作台布局与 SSE 流式事件协议说明
 │   └── prototypes/                  # 离线可交互架构蓝图（复制路径或双击可在任意浏览器打开）
 │       └── 1_全链路架构流程图.html
 │
-└── backend/                         # Python 后端工程（当前阶段为职责清晰的占位骨架）
+├── frontend/                        # React + TypeScript + Vite 极简三栏投研工作台
+│   ├── src/
+│   │   ├── App.tsx                  # 三栏主布局（左栏历史 | 中栏四标签研究区 | 右栏 7 阶段实时协作轴）
+│   │   ├── api.ts                   # REST 与 SSE 流式订阅客户端
+│   │   ├── types.ts                 # 领域数据结构契约
+│   │   ├── index.css                # 极简纸感投研视觉样式
+│   │   └── components/
+│   │       ├── PriceChart.tsx       # 前复权 (qfq) 价格 + MA20 + 支撑阻力位交互 SVG 走势图
+│   │       └── InspectorDrawer.tsx  # 侧滑透视抽屉（证据快照明细 / 子 Agent 独立上下文 / Trace 瀑布流）
+│   ├── package.json
+│   ├── vite.config.ts
+│   └── Dockerfile
+│
+└── backend/                         # Python 后端工程
     ├── app/
     │   ├── main.py                  # FastAPI 应用入口
     │   ├── config.py                # 环境变量、三档模型分级、回环与辩论阈值配置
@@ -128,18 +143,30 @@
 
 - **[docs/architecture.md](./docs/architecture.md)** — 系统分层依赖、LangGraph 全链路 6 大阶段与双循环（质量重分析回环 + 多空辩论循环）编排详解、前复权防幻觉机制、模型网关熔断降级与全链路追踪设计。
 - **[docs/backend-modules.md](./docs/backend-modules.md)** — 后端逐目录逐文件职责清单、核心数据库表规划、HTTP/SSE 接口协议以及 `evals/` 5 维离线评测方案。
+- **[docs/frontend-design.md](./docs/frontend-design.md)** — 极简三栏前端投研工作台布局规范与 SSE 实时事件流协议。
 - **离线可交互架构流程图画布**（零外部依赖，复制路径或双击即可在浏览器打开缩放、拖拽、动态推演）：
   - [docs/prototypes/1_全链路架构流程图.html](./docs/prototypes/1_全链路架构流程图.html)
 
 ---
 
-## 六、建议的后续编码推进顺序
+## 六、本地快速启动与测试指南
 
-骨架与文档确认无误后，建议按以下 6 个里程碑自底向上逐步开发：
+### 1. 配置环境变量
+```bash
+cp backend/.env.example backend/.env
+# 在 backend/.env 中填入你的 PRIMARY_LLM_API_KEY (DeepSeek) 与 FALLBACK_LLM_API_KEY (SiliconFlow)
+```
 
-1. **Milestone 1 — 确定性金融数据底座（`data/` + `scripts/`）**：打通标的消歧、实时五档盘口、AkShare/BaoStock 前复权 K 线、`pandas-ta` 技术指标、三大财报 `PE-TTM` 与巨潮官方公告抓取，跑通 `verify_data_sources.py` 生成标准 `EvidenceSnapshot` 与《核心事实底表》。
-2. **Milestone 2 — 公共底座与数据库模型（`core/` + `models/` + `database.py`）**：实现 `ModelGateway`（DeepSeek 主/快模型 + SiliconFlow Qwen 备模型自动降级与熔断器）、`tracing.py` Span 采集以及异步数据库建表。
-3. **Milestone 3 — 工具统一执行件与 STEP 01 ReAct 采数节点（`tools/` + `intent_collector.py`）**：实现 `executor.py`（超时退避、主备源切换、`MISSING` 强标记）与意图识别 + ReAct 集中采数闭环。
-4. **Milestone 4 — 主管动态调度、预定义子 Agent 池与质量门控回环（`supervisor.py` + `subagents/` + `quality_gate.py`）**：实现局部独立上下文组装、LangGraph `Send` 动态并行扇出及“汇总不通过 ➔ 打回主管重析”闭环。
-5. **Milestone 5 — 多空交互辩论、终审裁决与报告导出（`debate.py` + `verdict.py` + `services/exporter.py`）**：打通看涨/看跌多轮交互循环、裁决判断结构化输出及 Markdown/HTML/JSON 报告导出。
-6. **Milestone 6 — FastAPI SSE 流式接口与离线评测回归（`api/` + `tests/` + `evals/`）**：暴露 SSE 实时进度流与监控接口，补充自动化测试与 5 维基准评测集。
+### 2. 一键启动前后端工作台
+```bash
+./start.sh
+```
+- **前端工作台**：`http://127.0.0.1:5173`
+- **后端 API 与交互文档**：`http://127.0.0.1:8000/docs`
+
+### 3. 运行自动化测试与数据源核验
+```bash
+cd backend
+PYTHONPATH=. .venv/bin/pytest -v
+PYTHONPATH=. .venv/bin/python scripts/verify_data_sources.py
+```
